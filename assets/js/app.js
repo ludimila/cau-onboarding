@@ -92,9 +92,6 @@ function applyAnswerStyles(button, question, optionIndex, selectedIndex, feedbac
     feedback.textContent = correct ? 'Correct' : 'Not quite. Try another option.';
     feedback.className = 'feedback ' + (correct ? 'correct' : 'incorrect');
   }
-  if (correct && optionIndex === question.answerIndex) {
-    button.disabled = true;
-  }
 }
 
 function updateNextEnabled(stage) {
@@ -106,6 +103,12 @@ function updateNextEnabled(stage) {
 
 function render() {
   const stage = STAGES[state.index];
+  // Reaching the final stage completes the orientation, so mark it done and
+  // let progress reach 100 percent. The final stage has no knowledge check.
+  if (state.index === STAGES.length - 1) {
+    state = markStageComplete(state, stage.id);
+    persist();
+  }
   refs.counter.textContent = 'Stage ' + (state.index + 1) + ' of ' + STAGES.length;
   refs.type.textContent = stage.type;
   refs.title.textContent = stage.title;
