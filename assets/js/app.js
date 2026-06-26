@@ -3,10 +3,14 @@ import {
   loadState, saveState, setIndex, markStageComplete, recordAnswer, percentComplete
 } from './progress.js';
 import { isCorrect } from './quiz.js';
-import { canAdvance, nextIndex, prevIndex } from './navigation.js';
+import { canAdvance, clampIndex, nextIndex, prevIndex } from './navigation.js';
 
 const storage = window.localStorage;
 let state = loadState(storage);
+// Guard against a stored index that no longer maps to a stage (for example if
+// the content changed under the same storage key); an out-of-range index would
+// otherwise make render() read an undefined stage and blank the page.
+state = setIndex(state, clampIndex(state.index, STAGES.length));
 
 const el = (id) => document.getElementById(id);
 const refs = {
@@ -29,6 +33,10 @@ function renderProgress() {
   const pct = percentComplete(state, STAGES.length);
   refs.fill.style.width = pct + '%';
   refs.progressLabel.textContent = pct + '% complete';
+  const bar = refs.fill.parentElement;
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', '100');
+  bar.setAttribute('aria-valuenow', String(pct));
 }
 
 function renderBody(stage) {
@@ -73,12 +81,14 @@ function renderQuestions(stage) {
           o.classList.remove('correct', 'incorrect');
           applyAnswerStyles(o, question, i, optionIndex, feedback);
         });
+        lockOptionsIfCorrect(wrap, question);
         updateNextEnabled(stage);
       });
 
       wrap.appendChild(btn);
     });
 
+    lockOptionsIfCorrect(wrap, question);
     wrap.appendChild(feedback);
     refs.questions.appendChild(wrap);
   }
@@ -91,6 +101,15 @@ function applyAnswerStyles(button, question, optionIndex, selectedIndex, feedbac
     button.disabled = correct;
     feedback.textContent = correct ? 'Correct' : 'Not quite. Try another option.';
     feedback.className = 'feedback ' + (correct ? 'correct' : 'incorrect');
+  }
+}
+
+function lockOptionsIfCorrect(wrap, question) {
+  const answer = state.answers[question.id];
+  if (answer !== undefined && isCorrect(question, answer)) {
+    Array.from(wrap.querySelectorAll('.option')).forEach((o) => {
+      o.disabled = true;
+    });
   }
 }
 
